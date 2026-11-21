@@ -3,6 +3,7 @@ package main
 import (
 	"ekto-control/internal/api"
 	"ekto-control/internal/config"
+	"ekto-control/internal/storage"
 	"fmt"
 	"log/slog"
 	"os"
@@ -25,9 +26,16 @@ func main() {
 		Level: maxLogLevel,
 	}))
 
+	dataStorage, err := storage.NewFileStorage(config.StorageDir())
+	if err != nil {
+		logger.Error("can not create storage", slog.String("error", err.Error()))
+		os.Exit(1)
+	}
+
 	server, err := api.NewServer(
 		fmt.Sprintf("%s:%d", config.Host(), config.Port()),
-		*logger,
+		dataStorage,
+		logger,
 	)
 
 	logger = logger.With(slog.String("fn", "main()"))

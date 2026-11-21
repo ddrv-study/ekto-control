@@ -8,9 +8,14 @@ import (
 )
 
 type Config struct {
-	host  string
-	port  uint16
-	debug bool
+	storageDir string
+	host       string
+	port       uint16
+	debug      bool
+}
+
+func (c *Config) StorageDir() string {
+	return c.storageDir
 }
 
 func (c *Config) Host() string {
@@ -26,9 +31,10 @@ func (c *Config) Debug() bool {
 }
 
 func Read() (*Config, error) {
-	var address string
+	var address, stroageDir string
 	var debug bool
 	flag.StringVar(&address, "addr", ":4242", "HTTP server address")
+	flag.StringVar(&stroageDir, "storage", "./storage", "storage directory")
 	flag.BoolVar(&debug, "debug", false, "enable debug mode")
 	flag.Parse()
 
@@ -38,9 +44,10 @@ func Read() (*Config, error) {
 	}
 
 	config := &Config{
-		host:  host,
-		port:  port,
-		debug: debug,
+		storageDir: stroageDir,
+		host:       host,
+		port:       port,
+		debug:      debug,
 	}
 
 	return config, nil

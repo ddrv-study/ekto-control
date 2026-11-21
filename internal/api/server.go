@@ -2,7 +2,10 @@ package api
 
 import (
 	"context"
+	"ekto-control/internal/api/handler"
+	"ekto-control/internal/api/middleware"
 	"ekto-control/internal/humanize"
+	"ekto-control/internal/storage"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -15,7 +18,9 @@ import (
 
 type Server struct {
 	address           string
-	logger            slog.Logger
+	storage           storage.Storage
+	handler           http.Handler
+	logger            *slog.Logger
 	readHeaderTimeout time.Duration
 	readTimeout       time.Duration
 	writeTimeout      time.Duration
@@ -27,9 +32,22 @@ type Server struct {
 
 var ErrServerIsActive = errors.New("server is active")
 
-func NewServer(addr string, logger slog.Logger) (*Server, error) {
+func NewServer(
+	addr string,
+	storage storage.Storage,
+	logger *slog.Logger,
+) (*Server, error) {
+	mux := http.NewServeMux()
+	mux.Handle("POST /api/v1/entities", handler.NewUploadDosierHandler(logger))
+	mux.Handle("GET /api/v1/entities/{id}", handler.NewGetDosierHandler(logger))
+	mux.Handle("GET /api/v1/evidence/{filename}", handler.NewGetEvidenceHandler(storage))
+	var requestHandler http.Handler = mux
+	requestHandler = middleware.NewRecoveryMiddleware(requestHandler, logger)
+
 	return &Server{
 		address: addr,
+		storage: storage,
+		handler: requestHandler,
 		logger:  logger,
 	}, nil
 }
@@ -99,7 +117,7 @@ func (s *Server) Run() error {
 
 	httpServer := &http.Server{
 		Addr:    s.address,
-		Handler: nil,
+		Handler: s.handler,
 
 		ReadHeaderTimeout: s.readHeaderTimeout,
 		ReadTimeout:       s.readTimeout,
@@ -112,7 +130,11 @@ func (s *Server) Run() error {
 	osSignals := make(chan os.Signal, 1)
 	signal.Notify(osSignals, syscall.SIGINT, syscall.SIGTERM)
 
-	logger.Info("starting server", slog.String("address", s.address))
+	logger.Info(
+		"starting server",
+		slog.String("address", s.address),
+		slog.String("storage", s.storage.DSN()),
+	)
 	logger.Debug(
 		"server settings",
 		slog.String("read_header_timeout", humanize.Duration(httpServer.ReadHeaderTimeout)),

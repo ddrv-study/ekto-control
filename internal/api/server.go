@@ -7,6 +7,7 @@ import (
 	"ekto-control/internal/humanize"
 	"ekto-control/internal/storage"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -37,10 +38,11 @@ func NewServer(
 	storage storage.Storage,
 	logger *slog.Logger,
 ) (*Server, error) {
+	staticPrefix := "/api/v1/evidence"
 	mux := http.NewServeMux()
-	mux.Handle("POST /api/v1/entities", handler.NewUploadDosierHandler(logger))
+	mux.Handle("POST /api/v1/entities", handler.NewUploadDosierHandler(storage, logger))
 	mux.Handle("GET /api/v1/entities/{id}", handler.NewGetDosierHandler(logger))
-	mux.Handle("GET /api/v1/evidence/{filename}", handler.NewGetEvidenceHandler(storage))
+	mux.Handle(fmt.Sprintf("GET %s/{filename}", staticPrefix), handler.NewGetEvidenceHandler(storage, staticPrefix))
 	var requestHandler http.Handler = mux
 	requestHandler = middleware.NewRecoveryMiddleware(requestHandler, logger)
 

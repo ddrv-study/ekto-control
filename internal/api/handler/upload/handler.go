@@ -1,6 +1,7 @@
 package upload
 
 import (
+	"ekto-control/internal/analytics"
 	"ekto-control/internal/api/response"
 	"ekto-control/internal/api/route"
 	"ekto-control/internal/storage"
@@ -92,6 +93,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		response.NewInternalServerError(h.logger).Send(w)
 		return
 	}
+
+	analytics.Send(dossier.dossierID, uploader)
 
 	NewDossierResponse(*dossier, h.route, h.logger).Send(w)
 }

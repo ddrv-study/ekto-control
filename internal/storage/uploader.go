@@ -4,10 +4,12 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"mime/multipart"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"uuid"
 )
 
@@ -40,7 +42,7 @@ type Uploader struct {
 	logger      *slog.Logger
 	directory   string
 	maxFileSize int64
-	success     []string
+	success     map[string]int64
 	failed      []*UploadFail
 }
 
@@ -49,17 +51,25 @@ func NewUploader(directory string, maxFileSize int64, logger *slog.Logger) *Uplo
 		logger:      logger,
 		directory:   directory,
 		maxFileSize: maxFileSize,
-		success:     make([]string, 0),
+		success:     make(map[string]int64),
 		failed:      make([]*UploadFail, 0),
 	}
 }
 
 func (u *Uploader) Success() []string {
-	return u.success
+	return slices.Collect(maps.Keys(u.success))
+}
+
+func (u *Uploader) Size(filename string) int64 {
+	return u.success[filename]
 }
 
 func (u *Uploader) Failed() []*UploadFail {
 	return u.failed
+}
+
+func (u *Uploader) Total() int {
+	return len(u.failed) + len(u.success)
 }
 
 func (u *Uploader) Clear() {
@@ -137,7 +147,8 @@ func (u *Uploader) Upload(fh *multipart.FileHeader) error {
 	defer dst.Close()
 
 	// Копируем данные из оперативной памяти/временного файла в постоянный
-	if _, err := io.Copy(dst, file); err != nil {
+	size, err := io.Copy(dst, file)
+	if err != nil {
 		if rmErr := os.Remove(tmp); rmErr != nil {
 			u.logger.Error("failed to remove corrupted file",
 				slog.String("path", path),
@@ -151,7 +162,7 @@ func (u *Uploader) Upload(fh *multipart.FileHeader) error {
 		return fmt.Errorf("Can not rename file %q to %q: %w", tmp, path, err)
 	}
 
-	u.success = append(u.success, uniqueFilename)
+	u.success[uniqueFilename] = size
 	return nil
 }
 

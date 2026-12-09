@@ -2,6 +2,7 @@ package main
 
 import (
 	"ekto-control/internal/api"
+	"ekto-control/internal/api/route"
 	"ekto-control/internal/config"
 	"ekto-control/internal/storage"
 	"fmt"
@@ -32,8 +33,11 @@ func main() {
 		os.Exit(1)
 	}
 
+	urlGenerator := route.New("/api/v1")
+
 	server, err := api.NewServer(
 		fmt.Sprintf("%s:%d", config.Host(), config.Port()),
+		urlGenerator,
 		dataStorage,
 		logger,
 	)

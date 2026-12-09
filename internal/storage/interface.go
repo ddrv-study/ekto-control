@@ -1,6 +1,13 @@
 package storage
 
-import "uuid"
+import (
+	"errors"
+	"uuid"
+)
+
+var (
+	ErrDossierNotFound = errors.New("Dossier not found")
+)
 
 type EvidencePlace interface {
 	EvidenceDirectory() string
@@ -18,24 +25,29 @@ type StorageDSN interface {
 type Storage interface {
 	EvidencePlace
 	StorageDSN
+	DossierRepo
 	Saver
 }
 
-type Saver interface {
-	Save(Dosier) error
+type DossierRepo interface {
+	GetDossier(ID DossierID) (Dossier, error)
 }
 
-type DosierID uuid.UUID
+type Saver interface {
+	Save(Dossier) error
+}
 
-func (i DosierID) String() string {
+type DossierID uuid.UUID
+
+func (i DossierID) String() string {
 	return uuid.UUID(i).String()
 }
 
-type Dosier interface {
-	ID() DosierID
+type Dossier interface {
+	ID() DossierID
 	Name() string
 	Description() string
 	ThreatLevel() int
-	Vulnerabilites() []string
+	Vulnerabilities() []string
 	EvidenceFiles() []string
 }

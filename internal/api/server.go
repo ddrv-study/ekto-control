@@ -2,8 +2,11 @@ package api
 
 import (
 	"context"
-	"ekto-control/internal/api/handler"
+	"ekto-control/internal/api/handler/dossier"
+	"ekto-control/internal/api/handler/evidence"
+	"ekto-control/internal/api/handler/upload"
 	"ekto-control/internal/api/middleware"
+	"ekto-control/internal/api/route"
 	"ekto-control/internal/humanize"
 	"ekto-control/internal/storage"
 	"errors"
@@ -19,6 +22,7 @@ import (
 
 type Server struct {
 	address           string
+	route             *route.Route
 	storage           storage.Storage
 	handler           http.Handler
 	logger            *slog.Logger
@@ -35,14 +39,14 @@ var ErrServerIsActive = errors.New("server is active")
 
 func NewServer(
 	addr string,
+	route *route.Route,
 	storage storage.Storage,
 	logger *slog.Logger,
 ) (*Server, error) {
-	staticPrefix := "/api/v1/evidence"
 	mux := http.NewServeMux()
-	mux.Handle("POST /api/v1/entities", handler.NewUploadDosierHandler(storage, logger))
-	mux.Handle("GET /api/v1/entities/{id}", handler.NewGetDosierHandler(logger))
-	mux.Handle(fmt.Sprintf("GET %s/{filename}", staticPrefix), handler.NewGetEvidenceHandler(storage, staticPrefix))
+	mux.Handle(fmt.Sprintf("POST %s", route.Upload()), upload.NewHandler(route, storage, logger))
+	mux.Handle(fmt.Sprintf("GET %s", route.Dossier("{id}")), dossier.NewHandler(route, storage, logger))
+	mux.Handle(fmt.Sprintf("GET %s", route.Evidence("{filename}")), evidence.NewHandler(storage, logger))
 	var requestHandler http.Handler = mux
 	requestHandler = middleware.NewRecoveryMiddleware(requestHandler, logger)
 

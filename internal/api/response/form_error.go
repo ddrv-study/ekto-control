@@ -17,6 +17,10 @@ func NewFormErrorsResponse(logger *slog.Logger) *FormErrorsResponse {
 	}
 }
 
+func (r *FormErrorsResponse) SetError(field string, message string) {
+	r.errs[field] = []string{message}
+}
+
 func (r *FormErrorsResponse) AddError(field string, message string) {
 	if _, ok := r.errs[field]; ok {
 		r.errs[field] = append(r.errs[field], message)

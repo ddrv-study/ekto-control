@@ -52,7 +52,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	formErrors := response.NewFormErrorsResponse(h.logger)
 	const evidenceFieldName = "evidence"
 
-	form := NewDossierForm("dossier", h.maxDossierSize, formErrors)
+	form := NewDossierForm("dossier", h.maxDossierSize, formErrors, h.logger)
 	formDTO := form.Parse(r.MultipartForm)
 
 	files := r.MultipartForm.File[evidenceFieldName]

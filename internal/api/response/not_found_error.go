@@ -1,7 +1,6 @@
 package response
 
 import (
-	"encoding/json"
 	"log/slog"
 	"net/http"
 )
@@ -25,9 +24,7 @@ func (r *NotFoundError) Send(w http.ResponseWriter) {
 		Message: "Сущность не найдена",
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusNotFound)
-	if err := json.NewEncoder(w).Encode(body); err != nil {
+	if err := Write(w, http.StatusNotFound, body, ""); err != nil {
 		r.logger.Error("can not write response 500", slog.String("error", err.Error()))
 	}
 }

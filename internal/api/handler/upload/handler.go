@@ -13,6 +13,7 @@ import (
 type Handler struct {
 	route          *route.Route
 	storage        storage.SaverEvidencePlace
+	analytics      *analytics.Analytics
 	logger         *slog.Logger
 	maxRequestSize int64
 	maxFileSize    int64
@@ -20,10 +21,16 @@ type Handler struct {
 	maxMemory      int64
 }
 
-func NewHandler(route *route.Route, storage storage.SaverEvidencePlace, logger *slog.Logger) http.Handler {
+func NewHandler(
+	route *route.Route,
+	storage storage.SaverEvidencePlace,
+	analytics *analytics.Analytics,
+	logger *slog.Logger,
+) http.Handler {
 	return &Handler{
 		route:          route,
 		storage:        storage,
+		analytics:      analytics,
 		logger:         logger,
 		maxRequestSize: 20 << 20,
 		maxFileSize:    3 << 20,
@@ -94,7 +101,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	analytics.Send(dossier.dossierID, uploader)
+	h.analytics.Send(dossier.dossierID, uploader)
 
 	NewDossierResponse(*dossier, h.route, h.logger).Send(w)
 }

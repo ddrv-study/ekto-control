@@ -1,8 +1,8 @@
 package upload
 
 import (
+	"ekto-control/internal/api/response"
 	"ekto-control/internal/api/route"
-	"encoding/json"
 	"log/slog"
 	"net/http"
 )
@@ -28,12 +28,12 @@ func NewDossierResponse(
 func (r *DossierResponse) Send(w http.ResponseWriter) {
 	statusCode := http.StatusOK
 	status := "success"
-	needLoaction := true
+	loaction := r.route.Dossier(r.entity.dossierID.String())
 
 	if len(r.entity.failed) > 0 {
 		statusCode = http.StatusMultiStatus
 		status = "partial_success"
-		needLoaction = false
+		loaction = ""
 	}
 
 	type FailedEvidence struct {
@@ -63,13 +63,7 @@ func (r *DossierResponse) Send(w http.ResponseWriter) {
 		}
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	if needLoaction {
-		w.Header().Set("Location", r.route.Dossier(r.entity.dossierID.String()))
-	}
-	w.WriteHeader(statusCode)
-
-	if err := json.NewEncoder(w).Encode(body); err != nil {
+	if err := response.Write(w, statusCode, body, loaction); err != nil {
 		r.logger.Error("can not write response 201/207", slog.String("error", err.Error()))
 	}
 }

@@ -1,9 +1,9 @@
 package dossier
 
 import (
+	"ekto-control/internal/api/response"
 	"ekto-control/internal/api/route"
 	"ekto-control/internal/storage"
-	"encoding/json"
 	"net/http"
 )
 
@@ -41,10 +41,7 @@ func (r *DossierResponse) Send(w http.ResponseWriter) error {
 		body.EvidenceURLs[i] = r.route.Evidence(filename)
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-
-	if err := json.NewEncoder(w).Encode(body); err != nil {
+	if err := response.Write(w, http.StatusOK, body, ""); err != nil {
 		return err
 	}
 	return nil

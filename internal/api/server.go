@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"ekto-control/internal/analytics"
 	"ekto-control/internal/api/handler/dossier"
 	"ekto-control/internal/api/handler/evidence"
 	"ekto-control/internal/api/handler/upload"
@@ -41,10 +42,11 @@ func NewServer(
 	addr string,
 	route *route.Route,
 	storage storage.Storage,
+	analytics *analytics.Analytics,
 	logger *slog.Logger,
 ) (*Server, error) {
 	mux := http.NewServeMux()
-	mux.Handle(fmt.Sprintf("POST %s", route.Upload()), upload.NewHandler(route, storage, logger))
+	mux.Handle(fmt.Sprintf("POST %s", route.Upload()), upload.NewHandler(route, storage, analytics, logger))
 	mux.Handle(fmt.Sprintf("GET %s", route.Dossier("{id}")), dossier.NewHandler(route, storage, logger))
 	mux.Handle(fmt.Sprintf("GET %s", route.Evidence("{filename}")), evidence.NewHandler(storage, logger))
 	var requestHandler http.Handler = mux

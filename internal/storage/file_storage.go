@@ -1,7 +1,8 @@
 package storage
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -55,7 +56,6 @@ func (s *FileStorage) DSN() string {
 }
 
 func (s *FileStorage) Save(dossier Dossier) error {
-
 	path := s.filename(dossier.ID())
 	tmp := fmt.Sprintf("%s.tmp", path)
 
@@ -64,7 +64,6 @@ func (s *FileStorage) Save(dossier Dossier) error {
 		return fmt.Errorf("Can not create file %q: %w", tmp, err)
 	}
 
-	encoder := json.NewEncoder(file)
 	entity := dossierDTO{
 		Name:            dossier.Name(),
 		Description:     dossier.Description(),
@@ -72,7 +71,8 @@ func (s *FileStorage) Save(dossier Dossier) error {
 		Vulnerabilities: dossier.Vulnerabilities(),
 		EvidenceFiles:   dossier.EvidenceFiles(),
 	}
-	if err := encoder.Encode(entity); err != nil {
+
+	if err := json.MarshalWrite(file, entity, jsontext.WithIndent("  ")); err != nil {
 		return fmt.Errorf("Can not encode encode dossier %q: %w", dossier.ID().String(), err)
 	}
 	if err := os.Rename(tmp, path); err != nil {
@@ -97,8 +97,7 @@ func (s *FileStorage) GetDossier(ID DossierID) (Dossier, error) {
 		return nil, fmt.Errorf("can not get dossier by id = %q : %w", ID, err)
 	}
 
-	decoder := json.NewDecoder(file)
-	if err := decoder.Decode(&dossierDTO); err != nil {
+	if err := json.UnmarshalRead(file, &dossierDTO); err != nil {
 		return nil, fmt.Errorf("can not get dossier by id = %q : %w", ID, err)
 	}
 

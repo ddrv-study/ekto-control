@@ -1,7 +1,6 @@
 package response
 
 import (
-	"encoding/json"
 	"log/slog"
 	"net/http"
 )
@@ -41,9 +40,7 @@ func (r *FormErrorsResponse) Send(w http.ResponseWriter) {
 		Fields:  r.errs,
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusBadRequest)
-	if err := json.NewEncoder(w).Encode(body); err != nil {
+	if err := Write(w, http.StatusBadRequest, body, ""); err != nil {
 		r.logger.Error("can not write response 400", slog.String("error", err.Error()))
 	}
 }

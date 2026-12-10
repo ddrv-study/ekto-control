@@ -3,10 +3,9 @@ package upload
 import (
 	"ekto-control/internal/api/response"
 	"ekto-control/internal/humanize"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"mime/multipart"
-	"strings"
 )
 
 func NewDossierForm(
@@ -52,9 +51,7 @@ func (f *DossierForm) Parse(form *multipart.Form) DossierFormDTO {
 		return DossierFormDTO{}
 	}
 
-	decoder := json.NewDecoder(strings.NewReader(dossieers[0]))
-
-	if err := decoder.Decode(&result); err != nil {
+	if err := json.Unmarshal([]byte(dossieers[0]), &result); err != nil {
 		f.errs.AddError(f.dossierFieldName, "Значение должно быть валидным JSON")
 		return DossierFormDTO{}
 	}

@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
@@ -55,7 +56,13 @@ func (s *FileStorage) DSN() string {
 	return s.storageDSN
 }
 
-func (s *FileStorage) Save(dossier Dossier) error {
+func (s *FileStorage) Save(ctx context.Context, dossier Dossier) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	default:
+	}
+
 	path := s.filename(dossier.ID())
 	tmp := fmt.Sprintf("%s.tmp", path)
 
@@ -86,22 +93,28 @@ func (s *FileStorage) filename(dossierID DossierID) string {
 	return fmt.Sprintf("%s/%s.json", s.dossiersDirectory, dossierID.String())
 }
 
-func (s *FileStorage) GetDossier(ID DossierID) (Dossier, error) {
+func (s *FileStorage) GetDossier(ctx context.Context, dossierID DossierID) (Dossier, error) {
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	default:
+	}
+
 	var dossierDTO dossierDTO
 
-	file, err := os.Open(s.filename(ID))
+	file, err := os.Open(s.filename(dossierID))
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil, ErrDossierNotFound
 		}
-		return nil, fmt.Errorf("can not get dossier by id = %q : %w", ID, err)
+		return nil, fmt.Errorf("can not get dossier by id = %q : %w", dossierID, err)
 	}
 
 	if err := json.UnmarshalRead(file, &dossierDTO); err != nil {
-		return nil, fmt.Errorf("can not get dossier by id = %q : %w", ID, err)
+		return nil, fmt.Errorf("can not get dossier by id = %q : %w", dossierID, err)
 	}
 
-	return createSavedDossierFromDTO(ID, dossierDTO), nil
+	return createSavedDossierFromDTO(dossierID, dossierDTO), nil
 }
 
 func prepareDir(path string) error {

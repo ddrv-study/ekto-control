@@ -40,6 +40,7 @@ func NewHandler(
 }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
 	r.Body = http.MaxBytesReader(w, r.Body, h.maxRequestSize)
 	if err := r.ParseMultipartForm(h.maxMemory); err != nil {
 		h.logger.Warn("request size exceeded or parse error", slog.String("error", err.Error()))
@@ -92,7 +93,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	dossier := newCreatedDossier(storage.DossierID(uuid.NewV4()), formDTO, uploader)
 
-	if err := h.storage.Save(dossier); err != nil {
+	if err := h.storage.Save(ctx, dossier); err != nil {
 		h.logger.Error("failed to save dossier", slog.String("error", err.Error()))
 
 		uploader.Clear()

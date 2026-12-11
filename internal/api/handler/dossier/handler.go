@@ -25,9 +25,10 @@ func NewHandler(route *route.Route, storage storage.DossierRepo, logger *slog.Lo
 }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	ID := storage.DossierID(uuid.MustParse(r.PathValue("id")))
+	dossierID := storage.DossierID(uuid.MustParse(r.PathValue("id")))
+	ctx := r.Context()
 
-	dossier, err := h.storage.GetDossier(ID)
+	dossier, err := h.storage.GetDossier(ctx, dossierID)
 	if err != nil {
 		if errors.Is(err, storage.ErrDossierNotFound) {
 			response.NewNotFoundError(h.logger).Send(w)

@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"context"
 	"errors"
 	"uuid"
 )
@@ -30,11 +31,11 @@ type Storage interface {
 }
 
 type DossierRepo interface {
-	GetDossier(ID DossierID) (Dossier, error)
+	GetDossier(context.Context, DossierID) (Dossier, error)
 }
 
 type Saver interface {
-	Save(Dossier) error
+	Save(context.Context, Dossier) error
 }
 
 type DossierID uuid.UUID

@@ -6,6 +6,7 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"mime/multipart"
 	"strings"
@@ -59,11 +60,6 @@ func (f *DossierForm) Parse(form *multipart.Form) DossierFormDTO {
 		return DossierFormDTO{}
 	}
 
-	if !jsontext.Value(dossieers[0]).IsValid() {
-		f.errs.AddError(f.dossierFieldName, "Значение должно быть валидным JSON")
-		return DossierFormDTO{}
-	}
-
 	f.parseJSON(dossieers[0], &result)
 
 	if f.errs.HasErrors() {
@@ -74,7 +70,24 @@ func (f *DossierForm) Parse(form *multipart.Form) DossierFormDTO {
 }
 
 func (f *DossierForm) parseJSON(dossier string, result *DossierFormDTO) {
-	dec := jsontext.NewDecoder(strings.NewReader(dossier))
+	reader := strings.NewReader(dossier)
+	dec := jsontext.NewDecoder(reader, jsontext.AllowDuplicateNames(true))
+
+	if err := dec.SkipValue(); err != nil {
+		f.logger.Debug("JSON validate error", slog.String("error", err.Error()))
+		f.errs.SetError(f.dossierFieldName, "Значение должно быть валидным JSON")
+		return
+	}
+
+	_, err := dec.ReadToken()
+	if !errors.Is(err, io.EOF) {
+		f.logger.Debug("JSON validate error", slog.String("error", err.Error()))
+		f.errs.SetError(f.dossierFieldName, "Значение должно быть валидным JSON")
+		return
+	}
+
+	reader.Seek(0, io.SeekStart)
+
 	tok, err := dec.ReadToken()
 
 	if err != nil {
@@ -89,13 +102,14 @@ func (f *DossierForm) parseJSON(dossier string, result *DossierFormDTO) {
 	hasVulnerabilities := false
 
 	if tok.Kind() != '{' {
+		f.logger.Debug("JSON unexpected token", slog.String("expected", "{"), slog.String("actual", tok.Kind().String()))
 		f.errs.SetError(f.dossierFieldName, "Значение должно быть JSON-объектом")
 		return
 	}
 
 	for dec.PeekKind() != '}' {
 		if dec.PeekKind() == jsontext.KindInvalid {
-			f.logger.Debug("JSON parsing error", slog.String("error", err.Error()))
+			f.logger.Debug("JSON parsing error", slog.String("error", dec.PeekKind().String()))
 			f.errs.SetError(f.dossierFieldName, "Ошибка парсинга JSON-объекта")
 			return
 		}
@@ -110,7 +124,6 @@ func (f *DossierForm) parseJSON(dossier string, result *DossierFormDTO) {
 
 		switch key {
 		case "name":
-			hasName = true
 			isString := true
 			if k := dec.PeekKind(); k != jsontext.KindString {
 				isString = false
@@ -121,6 +134,11 @@ func (f *DossierForm) parseJSON(dossier string, result *DossierFormDTO) {
 				f.errs.SetError(f.dossierFieldName, "Ошибка парсинга JSON-объекта")
 				return
 			}
+			if hasName {
+				f.errs.AddError(f.dossierFieldName, "Дубликат поля \"name\"")
+				break
+			}
+			hasName = true
 			if !isString {
 				f.errs.AddError(f.dossierFieldName, "Поле \"name\" должно быть строкой")
 				break
@@ -132,7 +150,6 @@ func (f *DossierForm) parseJSON(dossier string, result *DossierFormDTO) {
 			}
 
 		case "description":
-			hasDescription = true
 			isString := true
 			if k := dec.PeekKind(); k != jsontext.KindString {
 				isString = false
@@ -143,6 +160,11 @@ func (f *DossierForm) parseJSON(dossier string, result *DossierFormDTO) {
 				f.errs.SetError(f.dossierFieldName, "Ошибка парсинга JSON-объекта")
 				return
 			}
+			if hasDescription {
+				f.errs.AddError(f.dossierFieldName, "Дубликат поля \"description\"")
+				break
+			}
+			hasDescription = true
 			if !isString {
 				f.errs.AddError(f.dossierFieldName, "Поле \"description\" должно быть строкой")
 				break
@@ -155,7 +177,6 @@ func (f *DossierForm) parseJSON(dossier string, result *DossierFormDTO) {
 			}
 
 		case "threat_level":
-			hasThreatLevel = true
 			isNumber := true
 			if k := dec.PeekKind(); k != jsontext.KindNumber {
 				isNumber = false
@@ -166,6 +187,11 @@ func (f *DossierForm) parseJSON(dossier string, result *DossierFormDTO) {
 				f.errs.SetError(f.dossierFieldName, "Ошибка парсинга JSON-объекта")
 				return
 			}
+			if hasThreatLevel {
+				f.errs.AddError(f.dossierFieldName, "Дубликат поля \"threat_level\"")
+				break
+			}
+			hasThreatLevel = true
 			if !isNumber {
 				f.errs.AddError(f.dossierFieldName, "Поле \"threat_level\" должно быть целым числом")
 				break
@@ -182,14 +208,17 @@ func (f *DossierForm) parseJSON(dossier string, result *DossierFormDTO) {
 			}
 
 		case "vulnerabilities":
-			hasVulnerabilities = true
 			vulnerabilities, fails, err := f.parseStringSlice(dec)
 			if err != nil {
 				f.logger.Debug("JSON parsing error", slog.String("error", err.Error()))
 				f.errs.SetError(f.dossierFieldName, "Ошибка парсинга JSON-объекта")
 				return
 			}
-
+			if hasVulnerabilities {
+				f.errs.AddError(f.dossierFieldName, "Дубликат поля \"vulnerabilities\"")
+				break
+			}
+			hasVulnerabilities = true
 			result.Vulnerabilities = vulnerabilities
 			if len(fails) != 0 {
 				for _, fail := range fails {
@@ -235,13 +264,19 @@ func (f *DossierForm) parseStringSlice(dec *jsontext.Decoder) ([]string, []strin
 	items := make([]string, 0)
 	fails := make([]string, 0)
 
+	isArray := true
 	if k := dec.PeekKind(); k != '[' {
-		fails = append(fails, "Поле \"vulnerabilities\" должно быть массивом")
-		return items, fails, nil
+		f.logger.Debug("JSON unexpected token", slog.String("expected", "["), slog.String("actual", k.String()))
+		isArray = false
 	}
 
 	if _, err := dec.ReadToken(); err != nil {
 		return items, fails, err
+	}
+
+	if !isArray {
+		fails = append(fails, "Поле \"vulnerabilities\" должно быть массивом")
+		return items, fails, nil
 	}
 
 	idx := 0

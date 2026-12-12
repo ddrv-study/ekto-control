@@ -5,6 +5,7 @@ import (
 	"ekto-control/internal/api/response"
 	"ekto-control/internal/api/route"
 	"ekto-control/internal/storage"
+	"errors"
 	"log/slog"
 	"net/http"
 	"uuid"
@@ -43,8 +44,14 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	r.Body = http.MaxBytesReader(w, r.Body, h.maxRequestSize)
 	if err := r.ParseMultipartForm(h.maxMemory); err != nil {
-		h.logger.Warn("request size exceeded or parse error", slog.String("error", err.Error()))
-		http.Error(w, "Запрос слишком большой или поврежден", http.StatusRequestEntityTooLarge)
+		if errMaxBytes, ok := errors.AsType[*http.MaxBytesError](err); ok {
+			h.logger.Debug("request size exceeded or parse error", slog.String("error", errMaxBytes.Error()))
+			response.NewTooLargeResponse(uint64(h.maxRequestSize), h.logger).Send(w)
+			return
+		}
+
+		h.logger.Debug("bad request", slog.String("error", err.Error()))
+		response.NewBadRequestResponse(h.logger).Send(w)
 		return
 	}
 

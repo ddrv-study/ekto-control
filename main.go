@@ -28,7 +28,7 @@ func main() {
 		Level: maxLogLevel,
 	}))
 
-	dataStorage, err := storage.NewFileStorage(config.StorageDir())
+	dataStorage, err := storage.NewFileStorage(config.StorageDir(), logger)
 	if err != nil {
 		logger.Error("can not create storage", slog.String("error", err.Error()))
 		os.Exit(1)
@@ -63,7 +63,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	if err := server.SetReadTimeout(time.Second * 5); err != nil {
+	if err := server.SetReadTimeout(time.Second * 10); err != nil {
 		logger.Warn(
 			"server parameter setting error",
 			slog.String("parameter", "readTimeout"),
@@ -72,7 +72,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	if err := server.SetWriteTimeout(time.Second * 10); err != nil {
+	if err := server.SetWriteTimeout(time.Second * 30); err != nil {
 		logger.Warn(
 			"server parameter setting error",
 			slog.String("parameter", "writeTimeout"),
@@ -81,19 +81,10 @@ func main() {
 		os.Exit(1)
 	}
 
-	if err := server.SetIdleTimeout(time.Second * 120); err != nil {
+	if err := server.SetIdleTimeout(time.Second * 60); err != nil {
 		logger.Warn(
 			"server parameter setting error",
 			slog.String("parameter", "idleTimeout"),
-			slog.String("error", err.Error()),
-		)
-		os.Exit(1)
-	}
-
-	if err := server.SetMaxHeaderBytes(20 << 20); err != nil {
-		logger.Warn(
-			"server parameter setting error",
-			slog.String("parameter", "maxHeaderBytes"),
 			slog.String("error", err.Error()),
 		)
 		os.Exit(1)

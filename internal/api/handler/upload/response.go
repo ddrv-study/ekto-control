@@ -26,7 +26,7 @@ func NewDossierResponse(
 }
 
 func (r *DossierResponse) Send(w http.ResponseWriter) {
-	statusCode := http.StatusOK
+	statusCode := http.StatusCreated
 	status := "success"
 	loaction := r.route.Dossier(r.entity.dossierID.String())
 
